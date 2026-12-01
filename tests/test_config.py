@@ -950,6 +950,57 @@ class TestLoraDeprecatedFlagConflicts:
         assert any("use_dora=True is deprecated" in r.message for r in caplog.records)
 
 
+# --- CR-A03-003 / CR-A14-016 (issue #402): PiSSA + 4-bit / Unsloth ---
+
+
+class TestPissaValidation:
+    def test_pissa_with_default_4bit_rejected(self):
+        # load_in_4bit defaults to True, so a bare `method: pissa` is the
+        # exact config the wizard used to emit — and the one that crashed
+        # with TypeError at get_peft_model on every CUDA host.
+        with pytest.raises(ValidationError, match="pissa.*load_in_4bit"):
+            ForgeConfig(**minimal_config(lora={"method": "pissa"}))
+
+    def test_pissa_with_explicit_4bit_rejected(self):
+        with pytest.raises(ValidationError, match="pissa.*load_in_4bit"):
+            ForgeConfig(
+                **minimal_config(
+                    model={"name_or_path": "org/model", "load_in_4bit": True},
+                    lora={"method": "pissa"},
+                )
+            )
+
+    def test_pissa_with_full_precision_accepted(self):
+        cfg = ForgeConfig(
+            **minimal_config(
+                model={"name_or_path": "org/model", "load_in_4bit": False},
+                lora={"method": "pissa"},
+            )
+        )
+        assert cfg.lora.method == "pissa"
+        assert cfg.model.load_in_4bit is False
+
+    def test_pissa_with_unsloth_rejected(self):
+        # The loader raises ConfigError for this pair at load time; fail
+        # fast at config validation instead.
+        with pytest.raises(ValidationError, match="pissa.*unsloth"):
+            ForgeConfig(
+                **minimal_config(
+                    model={
+                        "name_or_path": "org/model",
+                        "load_in_4bit": False,
+                        "backend": "unsloth",
+                    },
+                    lora={"method": "pissa"},
+                )
+            )
+
+    def test_other_methods_with_4bit_still_accepted(self):
+        cfg = ForgeConfig(**minimal_config(lora={"method": "dora"}))
+        assert cfg.lora.method == "dora"
+        assert cfg.model.load_in_4bit is True
+
+
 # --- M3: staging_ttl deprecation reaches the logger path (F-P1-FAB-17) ---
 
 

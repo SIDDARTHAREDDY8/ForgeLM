@@ -127,7 +127,12 @@ class TestAdvancedPeft:
         assert lora.method == "dora"
 
     def test_full_config_pissa(self, tmp_path, minimal_config):
-        data = minimal_config(lora={"method": "pissa", "r": 32})
+        # CR-A03-003 (issue #402): PiSSA + 4-bit is rejected at config
+        # validation, so the full-config PiSSA case loads in full precision.
+        data = minimal_config(
+            model={"name_or_path": "org/model", "load_in_4bit": False},
+            lora={"method": "pissa", "r": 32},
+        )
         cfg_path = str(tmp_path / "config.yaml")
         with open(cfg_path, "w") as f:
             yaml.dump(data, f)

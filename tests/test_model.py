@@ -497,7 +497,13 @@ class TestBuildLoraConfig:
             captured.update(kwargs)
             return MagicMock(name="LoraConfig")
 
-        cfg = _cfg(lora={"method": "pissa"})
+        # CR-A03-003 (issue #402): PiSSA + 4-bit is rejected at config
+        # validation, so the PiSSA init-weights path is only reachable
+        # with full-precision loading.
+        cfg = _cfg(
+            model={"name_or_path": "org/model", "load_in_4bit": False},
+            lora={"method": "pissa"},
+        )
         with patch.dict("sys.modules", {"peft": MagicMock(LoraConfig=_fake_lora_config)}):
             model_mod._build_lora_config(cfg)
         assert captured["init_lora_weights"] == "pissa"

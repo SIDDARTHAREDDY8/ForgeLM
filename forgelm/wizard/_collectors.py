@@ -1081,8 +1081,12 @@ _STRATEGY_CHOICES: Tuple[_StrategyChoice, ...] = (
         use_galore=False,
     ),
     _StrategyChoice(
-        label="PiSSA (singular-value initialised LoRA — better stability, paper-recommended for large r)",
-        load_in_4bit=True,
+        # CR-A03-003 (issue #402): PiSSA must load in full precision.
+        # PEFT's pissa_init rejects the packed-uint8 weights of a 4-bit
+        # model, so this choice sets load_in_4bit=False; the ForgeConfig
+        # validator rejects pissa + load_in_4bit=true outright.
+        label="PiSSA (singular-value initialised LoRA — full precision, better stability, paper-recommended for large r)",
+        load_in_4bit=False,
         method="pissa",
         use_galore=False,
     ),
@@ -1124,7 +1128,8 @@ def _select_strategy(
         )
     elif existing_method is not None:
         # Match by (method, load_in_4bit) pair where possible — DoRA/
-        # PiSSA/rsLoRA all live in the QLoRA branch (load_in_4bit=True).
+        # rsLoRA live in the QLoRA branch (load_in_4bit=True); PiSSA
+        # needs full precision (load_in_4bit=False, issue #402).
         for i, choice in enumerate(_STRATEGY_CHOICES, 1):
             if choice.use_galore:
                 continue

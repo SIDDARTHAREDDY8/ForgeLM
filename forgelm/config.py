@@ -1978,6 +1978,36 @@ class ForgeConfig(BaseModel):
                 cm,
             )
 
+    def _validate_pissa(self) -> None:
+        # CR-A03-003 / CR-A14-016 / TECH-T03-004 (issue #402): PiSSA
+        # initialisation (PEFT ``pissa_init``) only accepts float32 /
+        # float16 / bfloat16 base weights, but 4-bit loading stores the
+        # base weights as packed uint8 (``Params4bit``), so every
+        # ``method: pissa`` + ``load_in_4bit: true`` config — including the
+        # wizard's PiSSA pick and the schema default — crashes with
+        # ``TypeError`` at ``get_peft_model``.  Reject the pair here so
+        # config validation (and ``--dry-run``) fails fast instead of
+        # dying after the model download.  PiSSA under the Unsloth
+        # backend is rejected for the same fail-fast reason: the loader
+        # itself raises ``ConfigError`` for it at load time.
+        if self.lora.method != "pissa":
+            return
+        if self.model.load_in_4bit:
+            raise ValueError(
+                "lora.method='pissa' is incompatible with model.load_in_4bit=true: "
+                "PEFT initialises PiSSA only for float32/float16/bfloat16 base weights, "
+                "but 4-bit loading stores weights as packed uint8 (Params4bit), so "
+                "training crashes with TypeError at get_peft_model. Set "
+                "model.load_in_4bit=false for PiSSA (full-precision adapters), or "
+                "choose another lora.method for 4-bit QLoRA."
+            )
+        if self.model.backend == "unsloth":
+            raise ValueError(
+                "lora.method='pissa' is incompatible with model.backend='unsloth': "
+                "the Unsloth backend does not support PiSSA initialisation. "
+                "Use backend: 'transformers' for PiSSA."
+            )
+
     def _validate_galore(self) -> None:
         if not self.training.galore_enabled:
             return
@@ -2023,6 +2053,7 @@ class ForgeConfig(BaseModel):
         # `Literal[...]` annotation — Pydantic raises ValidationError on
         # construction with the field name and the allowed values, so the
         # bespoke `_validate_trainer_type` runtime check became redundant.
+        self._validate_pissa()
         self._validate_galore()
         self._validate_distributed()
         return _validate_config_layout(self)

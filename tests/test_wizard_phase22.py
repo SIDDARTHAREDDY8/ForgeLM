@@ -510,6 +510,15 @@ class TestStrategyChoices:
         galore_choices = [c for c in wizard._STRATEGY_CHOICES if c.use_galore]
         assert len(galore_choices) == 1
 
+    def test_pissa_choice_is_full_precision(self):
+        # CR-A03-003 (issue #402): PEFT's pissa_init rejects the packed-
+        # uint8 weights of a 4-bit model, so the wizard's PiSSA pick must
+        # not write load_in_4bit=true (it used to, and every such config
+        # crashed with TypeError at get_peft_model on CUDA).
+        pissa_choices = [c for c in wizard._STRATEGY_CHOICES if c.method == "pissa"]
+        assert len(pissa_choices) == 1
+        assert pissa_choices[0].load_in_4bit is False
+
 
 # ---------------------------------------------------------------------------
 # GaLore optimizer variants — Phase 22 / G9
